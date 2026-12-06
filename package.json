@@ -8,11 +8,14 @@
     "dev": "concurrently -k \"node server/index.js\" \"vite\"",
     "build": "vite build",
     "start": "NODE_ENV=production node server/index.js",
-    "seed": "node server/seed.js"
+    "seed": "node server/seed.js",
+    "db:seed": "node server/seed.js",
+    "db:migrate": "node server/migrate-sqlite.js"
   },
   "dependencies": {
     "express": "^5.1.0",
     "leaflet": "^1.9.4",
+    "pg": "^8.23.1",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "react-router-dom": "^7.6.0",

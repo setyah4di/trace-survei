@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import Icon from '../components/Icons.jsx';
 import { Badge, Empty, Loading, Modal, notify, useFetch } from '../components/UI.jsx';
-import { api, qs } from '../api.js';
+import { api, fileUrl, qs } from '../api.js';
 import { fmtDate, fmtTime, statusVisit, todayKey, typeLabel } from '../utils.js';
 
 export default function Visits({ me }) {
@@ -116,7 +116,7 @@ export default function Visits({ me }) {
           <div className="grid modal-2col">
             <div>
               <div className="photo-box">
-                {detail.foto ? <img src={detail.foto} alt="Foto kunjungan" /> : <div><Icon name="camera" /><div>Foto geotag tidak tersedia</div></div>}
+                {detail.foto ? <img src={fileUrl(detail.foto)} alt="Foto kunjungan" /> : <div><Icon name="camera" /><div>Foto geotag tidak tersedia</div></div>}
               </div>
               <div className="kv-grid" style={{ marginTop: 14 }}>
                 <div><div className="k">Petugas</div><div className="v">{detail.petugas}</div></div>

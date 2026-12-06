@@ -7,12 +7,27 @@ peringatan otomatis, rekap harian, audit log, dan masa retensi data.
 
 ## Menjalankan
 
+Butuh **PostgreSQL 14+** (lokal, Supabase, Neon, atau server sendiri) dan Node.js 22.5+.
+
 ```bash
 cd trace-survei
 npm install
-npm run build      # build frontend ke dist/
-npm start          # http://localhost:3000
+cp .env.example .env   # isi DATABASE_URL
+npm run build          # build frontend ke dist/
+npm start              # http://localhost:3000
 ```
+
+Database kosong akan otomatis diisi data demo saat pertama dijalankan. Bila `DATABASE_URL`
+tidak diisi, aplikasi memakai PostgreSQL lokal `postgresql://localhost:5432/trace_survei`.
+
+Pindah dari database SQLite lama (opsional, sekali saja):
+
+```bash
+npm run db:migrate
+```
+
+Skrip ini membaca `server/data/trace.db` dan menyalinnya ke Postgres tanpa menimpa data
+yang sudah ada.
 
 Mode pengembangan (Vite di 5173, API di 3000):
 
@@ -26,7 +41,7 @@ Reset data demo:
 npm run seed
 ```
 
-Data disimpan di `server/data/trace.db` (SQLite). Foto kunjungan di `server/uploads/`.
+Data disimpan di PostgreSQL. Foto kunjungan tetap di `server/uploads/` (butuh disk permanen di server).
 
 ## Akun demo
 
@@ -111,8 +126,9 @@ Kata sandi semua akun: `Bps2026!`
 ```
 server/
   index.js      API Express + penyajian frontend hasil build
-  db.js         skema SQLite (pengguna, survei, wilayah, penugasan, sesi,
-                log_lokasi, kunjungan, foto, peringatan, rekap, audit, pengaturan)
+  db.js         koneksi PostgreSQL + skema (pengguna, survei, wilayah, penugasan,
+                sesi, log_lokasi, kunjungan, foto, peringatan, rekap, audit, pengaturan)
+  migrate-sqlite.js  salin data dari database SQLite lama ke PostgreSQL
   seed.js       data demo 7 hari + rekap
   geo.js        haversine, point-in-polygon, poligon radius
   auth.js       scrypt hash, token sesi
@@ -123,10 +139,29 @@ src/
   offline.js    antrean lokal
 ```
 
+## Deploy: backend + Supabase
+
+Backend Express tetap dijalankan di host yang menyala terus (VPS, Railway, Render, atau
+Fly.io) karena membutuhkan proses Node dan disk untuk foto. Database memakai Supabase.
+
+1. Buat project Supabase, pilih region **Singapore**.
+2. Salin connection string dari Settings → Database ke `DATABASE_URL` di server. Untuk
+   backend yang menyala terus, pakai **Direct connection** (port `5432`); port pooler `6543`
+   hanya untuk fungsi serverless berumur pendek. Aplikasi otomatis memakai TLS untuk host
+   Supabase.
+3. Jalankan `npm run build`, lalu `npm start` di server. Tabel dibuat otomatis saat start.
+4. Frontend bisa dipisah ke Vercel: build dengan `VITE_API_URL=https://api.contoh.go.id`,
+   lalu set `WEB_ORIGIN=https://app.vercel.app` di backend agar CORS dan cookie lintas domain
+   aktif (cookie otomatis memakai `Secure; SameSite=None`). Tanpa pemisahan, biarkan dua
+   variabel itu kosong dan Express menyajikan `dist/` seperti biasa.
+
+Catatan Supabase free tier: database 500 MB, storage 1 GB, dan project di-pause setelah
+sekitar seminggu tanpa aktivitas.
+
 ## Catatan produksi
 
-- Demo memakai SQLite. Untuk produksi gunakan PostgreSQL + PostGIS (kolom geometri, indeks
-  spasial, row-level security) sesuai dokumen rancangan.
+- Skema sudah berjalan di PostgreSQL. PostGIS belum dipakai; geometri masih disimpan sebagai
+  teks GeoJSON dan perhitungan dilakukan di aplikasi.
 - Pelacakan latar belakang saat aplikasi ditutup tidak dapat dijamin oleh PWA. Untuk kebutuhan
   itu gunakan aplikasi Android native dengan foreground service, atau minimal minta petugas
   membiarkan tab aplikasi tetap terbuka.

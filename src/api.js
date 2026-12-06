@@ -1,7 +1,16 @@
+// Bila frontend dipisah (mis. Vercel), set VITE_API_URL ke alamat backend.
+const API_BASE = String(import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
+
+export function fileUrl(path) {
+  if (!path) return path;
+  if (/^https?:\/\//.test(path)) return path;
+  return `${API_BASE}${path}`;
+}
+
 export async function api(path, { method = 'GET', body, headers } = {}) {
-  const res = await fetch(`/api${path}`, {
+  const res = await fetch(`${API_BASE}/api${path}`, {
     method,
-    credentials: 'same-origin',
+    credentials: API_BASE ? 'include' : 'same-origin',
     headers: { ...(body ? { 'Content-Type': 'application/json' } : {}), ...headers },
     body: body ? JSON.stringify(body) : undefined,
   });
