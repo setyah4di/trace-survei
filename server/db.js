@@ -17,16 +17,21 @@ const connectionString = process.env.DATABASE_URL
 const ssl = process.env.DATABASE_SSL === 'false'
   ? false
   : process.env.DATABASE_SSL === 'true'
-    || /sslmode=require|supabase\.co|neon\.tech|render\.com|azure\.com/i.test(connectionString)
+    || /sslmode=require|supabase\.(co|com)|neon\.tech|render\.com|azure\.com/i.test(connectionString)
     ? { rejectUnauthorized: false }
     : undefined;
+
+const serverless = Boolean(process.env.VERCEL);
 
 export const pool = new Pool({
   connectionString,
   ssl,
-  max: Number(process.env.PG_POOL_MAX || 10),
-  idleTimeoutMillis: 30000,
-  connectionTimeoutMillis: 15000,
+  // Di Vercel satu instance fungsi cukup satu koneksi; pooler Supabase yang
+  // mengatur sisanya. Lokal tetap memakai pool lebih besar.
+  max: Number(process.env.PG_POOL_MAX || (serverless ? 1 : 10)),
+  idleTimeoutMillis: serverless ? 5000 : 30000,
+  connectionTimeoutMillis: serverless ? 10000 : 15000,
+  allowExitOnIdle: serverless,
 });
 
 pool.on('error', (err) => console.error('Postgres pool error:', err.message));
@@ -78,7 +83,7 @@ export function exec(text) {
   return pool.query(text);
 }
 
-await exec(`
+const SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS tim (
   id TEXT PRIMARY KEY,
   nama_tim TEXT NOT NULL,
@@ -255,15 +260,30 @@ CREATE INDEX IF NOT EXISTS idx_log_sesi ON log_lokasi (sesi_id, direkam_pada);
 CREATE INDEX IF NOT EXISTS idx_log_pengguna ON log_lokasi (pengguna_id, direkam_pada);
 CREATE INDEX IF NOT EXISTS idx_kunjungan_waktu ON kunjungan (waktu_checkin);
 CREATE INDEX IF NOT EXISTS idx_sesi_pengguna ON sesi_tugas (pengguna_id, waktu_mulai);
-`);
+`;
 
-// Data lama dipetakan ke survei yang sudah tercatat pada penugasan.
-await run(
-  `INSERT INTO wilayah_survei (wilayah_id,survei_id,dibuat_pada)
-   SELECT a.wilayah_id, MIN(a.survei_id), ? FROM penugasan a GROUP BY a.wilayah_id
-   ON CONFLICT (wilayah_id) DO NOTHING`,
-  [new Date().toISOString()]
-);
+let schemaReady = null;
+
+/**
+ * Membuat tabel bila belum ada. Aman dipanggil berulang; hasilnya di-cache
+ * per proses agar cold start berikutnya tidak menjalankan DDL lagi.
+ */
+export function ensureSchema() {
+  if (!schemaReady) {
+    schemaReady = (async () => {
+      await exec(SCHEMA_SQL);
+
+      // Data lama dipetakan ke survei yang sudah tercatat pada penugasan.
+      await run(
+        `INSERT INTO wilayah_survei (wilayah_id,survei_id,dibuat_pada)
+         SELECT a.wilayah_id, MIN(a.survei_id), ? FROM penugasan a GROUP BY a.wilayah_id
+         ON CONFLICT (wilayah_id) DO NOTHING`,
+        [new Date().toISOString()]
+      );
+    })().catch((e) => { schemaReady = null; throw e; });
+  }
+  return schemaReady;
+}
 
 export async function audit(userId, aksi, objek = null, detail = null, ip = null) {
   try {

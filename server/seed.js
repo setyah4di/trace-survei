@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { all, one, exec, run, pool } from './db.js';
+import { all, one, exec, run, pool, ensureSchema } from './db.js';
 import { hashPassword } from './auth.js';
 import { circlePolygon, haversine, offsetPoint } from './geo.js';
 
@@ -83,6 +83,7 @@ async function insertMany(client, table, cols, rows, chunk = 200) {
 }
 
 export async function seedDatabase() {
+  await ensureSchema();
   const client = await pool.connect();
   try {
     await client.query('BEGIN');

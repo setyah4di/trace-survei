@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as XLSX from 'xlsx';
-import { all, one, run, exec, audit, getSetting } from './db.js';
+import { all, one, run, exec, audit, getSetting, ensureSchema } from './db.js';
 import { hashPassword, newToken, verifyPassword } from './auth.js';
 import { circlePolygon, haversine, pointInPolygon } from './geo.js';
 import { WILAYAH_MASTER, cariDesa } from './wilayah.js';
@@ -13,11 +13,23 @@ import { recomputeRekap, seedDatabase } from './seed.js';
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const app = express();
 const PORT = Number(process.env.PORT || 3000);
+const serverless = Boolean(process.env.VERCEL);
 const uploadDir = join(__dirname, 'uploads');
-mkdirSync(uploadDir, { recursive: true });
 
-app.use(express.json({ limit: '10mb' }));
-app.use('/uploads', express.static(uploadDir));
+// Di Vercel filesystem hanya-baca; foto disimpan di Supabase Storage.
+if (!serverless) {
+  mkdirSync(uploadDir, { recursive: true });
+  app.use('/uploads', express.static(uploadDir));
+}
+
+const SUPABASE_URL = String(process.env.SUPABASE_URL || '').replace(/\/$/, '');
+const SUPABASE_KEY =
+  process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY || '';
+const SUPABASE_BUCKET = process.env.SUPABASE_BUCKET || 'foto-kunjungan';
+const pakaiStorage = Boolean(SUPABASE_URL && SUPABASE_KEY);
+
+// Vercel membatasi body permintaan ±4,5 MB (foto sudah dikompres di browser).
+app.use(express.json({ limit: serverless ? '4mb' : '10mb' }));
 
 // Hanya aktif bila frontend dipisah (mis. Vercel). Isi WEB_ORIGIN=https://app.vercel.app
 const WEB_ORIGIN = String(process.env.WEB_ORIGIN || '').replace(/\/$/, '');
@@ -37,7 +49,9 @@ if (WEB_ORIGIN) {
 const cookieFlags = WEB_ORIGIN ? 'SameSite=None; Secure' : 'SameSite=Lax';
 
 const empty = async () => (await one('SELECT COUNT(*) c FROM pengguna', [])).c === 0;
-if (await empty()) await seedDatabase();
+await ensureSchema();
+// Data demo hanya diisi saat dijalankan lokal; di Vercel pakai `npm run db:init -- --seed`.
+if (!serverless && await empty()) await seedDatabase();
 
 function parseCookies(header = '') {
   return Object.fromEntries(
@@ -214,6 +228,44 @@ app.use(async (req, res, next) => {
     if (row && row.aktif) req.user = row;
   }
   next();
+});
+
+/* ---------- FOTO (Supabase Storage / disk lokal) ---------- */
+async function simpanFoto(id, ext, buffer) {
+  if (pakaiStorage) {
+    const path = `kunjungan/${id}.${ext}`;
+    const res = await fetch(`${SUPABASE_URL}/storage/v1/object/${SUPABASE_BUCKET}/${path}`, {
+      method: 'POST',
+      headers: {
+        apikey: SUPABASE_KEY,
+        Authorization: `Bearer ${SUPABASE_KEY}`,
+        'Content-Type': ext === 'jpg' ? 'image/jpeg' : `image/${ext}`,
+        'x-upsert': 'true',
+      },
+      body: buffer,
+    });
+    if (!res.ok) throw new Error(`Storage ${res.status}: ${(await res.text()).slice(0, 200)}`);
+    return `/api/photos/${path}`;
+  }
+  const file = `${id}.${ext}`;
+  writeFileSync(join(uploadDir, file), buffer);
+  return `/uploads/${file}`;
+}
+
+// Foto disajikan lewat API agar bucket Supabase tetap privat.
+app.get(/^\/api\/photos\/(.+)$/, requireAuth, async (req, res) => {
+  const path = req.params[0];
+  if (!pakaiStorage) return res.status(404).json({ error: 'Foto tidak tersedia.' });
+  if (path.includes('..') || !/^[\w.\-\/]+$/.test(path)) {
+    return res.status(400).json({ error: 'Nama berkas tidak valid.' });
+  }
+  const r = await fetch(`${SUPABASE_URL}/storage/v1/object/${SUPABASE_BUCKET}/${path}`, {
+    headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` },
+  });
+  if (!r.ok) return res.status(404).json({ error: 'Foto tidak ditemukan.' });
+  res.setHeader('Content-Type', r.headers.get('content-type') || 'image/jpeg');
+  res.setHeader('Cache-Control', 'private, max-age=3600');
+  res.send(Buffer.from(await r.arrayBuffer()));
 });
 
 /* ---------- AUTH ---------- */
@@ -489,11 +541,10 @@ app.post('/api/visits', requireAuth, async (req, res) => {
       const m = String(b.foto).match(/^data:image\/(png|jpe?g|webp);base64,(.+)$/);
       if (m) {
         const ext = m[1] === 'jpeg' ? 'jpg' : m[1];
-        const file = `${id}.${ext}`;
-        writeFileSync(join(uploadDir, file), Buffer.from(m[2], 'base64'));
-        (await run('INSERT INTO foto_kunjungan (id,kunjungan_id,path_berkas,lat,lng,diambil_pada) VALUES (?,?,?,?,?,?)', [randomUUID(), id, `/uploads/${file}`, lat, lng, now]));
+        const pathFoto = await simpanFoto(id, ext, Buffer.from(m[2], 'base64'));
+        (await run('INSERT INTO foto_kunjungan (id,kunjungan_id,path_berkas,lat,lng,diambil_pada) VALUES (?,?,?,?,?,?)', [randomUUID(), id, pathFoto, lat, lng, now]));
       }
-    } catch { /* foto gagal disimpan, kunjungan tetap tercatat */ }
+    } catch (e) { console.error('Gagal menyimpan foto:', e.message); }
   }
 
   if (!inside) {
@@ -1089,6 +1140,11 @@ app.use((err, req, res, next) => {
   res.status(500).json({ error: 'Terjadi kesalahan pada server.' });
 });
 
-app.listen(PORT, () => {
-  console.log(`TraceSurvei BPS berjalan di http://localhost:${PORT}`);
-});
+export default app;
+
+// Vercel mengimpor app; hanya `node server/index.js` yang membuka port.
+if (!serverless && process.argv[1] === fileURLToPath(import.meta.url)) {
+  app.listen(PORT, () => {
+    console.log(`TraceSurvei BPS berjalan di http://localhost:${PORT}`);
+  });
+}

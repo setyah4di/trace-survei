@@ -9,3 +9,5 @@ server/uploads/*
 *.log
 .env
 .env.local
+.vercel
+.env*

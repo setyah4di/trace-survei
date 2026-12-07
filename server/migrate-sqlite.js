@@ -10,7 +10,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { pool } from './db.js';
+import { pool, ensureSchema } from './db.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const source = process.env.SQLITE_PATH || join(__dirname, 'data', 'trace.db');
@@ -40,6 +40,7 @@ if (!existsSync(source)) {
 }
 
 const sqlite = new DatabaseSync(source, { readOnly: true });
+await ensureSchema();
 const client = await pool.connect();
 let total = 0;
 

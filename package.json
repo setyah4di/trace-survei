@@ -10,7 +10,9 @@
     "start": "NODE_ENV=production node server/index.js",
     "seed": "node server/seed.js",
     "db:seed": "node server/seed.js",
-    "db:migrate": "node server/migrate-sqlite.js"
+    "db:migrate": "node server/migrate-sqlite.js",
+    "db:init": "node server/init.js",
+    "db:copy": "node server/copy-postgres.js"
   },
   "dependencies": {
     "express": "^5.1.0",
@@ -25,5 +27,8 @@
     "@vitejs/plugin-react": "^5.0.0",
     "concurrently": "^9.1.2",
     "vite": "^7.0.0"
+  },
+  "engines": {
+    "node": "22.x"
   }
 }
