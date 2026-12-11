@@ -90,7 +90,7 @@ export default function Assignments({ me }) {
                       <div>{a.survei}</div>
                     </td>
                     <td>
-                      <div>{a.desa || a.wilayah}</div>
+                      <div>{a.wilayah || a.desa}</div>
                       <div className="td-muted">{a.kecamatan} · {a.kode_wilayah}</div>
                     </td>
                     <td className="td-muted">{fmtDate(a.tanggal_mulai)} – {fmtDate(a.tanggal_selesai)}</td>
@@ -143,7 +143,7 @@ export default function Assignments({ me }) {
             <label>Wilayah (SLS)</label>
             <select required disabled={!form.survei_id} value={form.wilayah_id} onChange={(e) => setForm({ ...form, wilayah_id: e.target.value })}>
               <option value="">{!form.survei_id ? 'Pilih survei terlebih dahulu…' : surveyRegions.length ? 'Pilih wilayah…' : 'Belum ada wilayah untuk survei ini'}</option>
-              {surveyRegions.map((w) => <option key={w.id} value={w.id}>{w.kode_wilayah} · {w.desa || w.nama} ({w.kecamatan})</option>)}
+              {surveyRegions.map((w) => <option key={w.id} value={w.id}>{w.kode_wilayah} · {w.nama} ({w.kecamatan})</option>)}
             </select>
           </div>
           <div className="field full">

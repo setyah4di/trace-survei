@@ -101,11 +101,15 @@ Kata sandi semua akun: `Bps2026!`
 |---|---|---|
 | Admin Sistem | `admin@bps.go.id` | Seluruh menu dan data |
 | Pimpinan | `pimpinan@bps.go.id` | Dashboard, peta, rute, kunjungan, peringatan, rekap (lihat + ekspor) |
-| PML | `rina@bps.go.id` | Survei & wilayah tanggung jawabnya, verifikasi, PCL yang diawasi |
-| PML | `budi@bps.go.id` | Survei & wilayah tanggung jawabnya |
-| Petugas (pegawai) | `andi@bps.go.id` | Aplikasi mobile, sesi aktif demo |
-| Petugas (mitra) | `joko@mitra.bps.go.id` | Aplikasi mobile, sesi aktif demo |
-| Petugas (mitra) | `fajar@mitra.bps.go.id` | Aplikasi mobile, belum menyetujui lokasi (demo gating) |
+| PML | `kms.rizki@bps.go.id` | 2 PCL di Kecamatan Tungkal Ulu |
+| PML | `lerman.master.t@bps.go.id` | 2 PCL di Kecamatan Muara Papalik |
+| PCL | `retno.evri.yunita@bps.go.id` | SLS Kuala Dasal RT 003 Dusun 1, sesi aktif demo |
+| PCL | `agus.trianto@bps.go.id` | SLS Kampung Baru RT 010 Dusun II, sesi aktif demo |
+
+Data demo mengikuti skenario **Pemutakhiran SPKRT 2026**: 1 survei (5–30 Desember 2026),
+32 PML, 63 PCL, 63 SLS di 13 kecamatan Kabupaten Tanjung Jabung Barat, target 10 responden
+per penugasan, plus riwayat sesi dan kunjungan 5–11 Desember 2026. Email petugas dibentuk
+dari nama lengkap, misalnya `kms.rizki@bps.go.id`; seluruh akun memakai sandi `Bps2026!`.
 
 ## Fitur yang sudah berjalan
 

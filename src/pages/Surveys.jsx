@@ -120,14 +120,14 @@ export default function Surveys({ me }) {
         </div>
         <div className="table-wrap">
           <table className="data">
-            <thead><tr><th>Survei</th><th>Kode SLS</th><th>Kecamatan</th><th>Desa/Kelurahan</th><th>Petugas aktif</th><th>Titik pusat</th></tr></thead>
+            <thead><tr><th>Survei</th><th>Kode SLS</th><th>Kecamatan</th><th>Desa/Kelurahan · SLS</th><th>Petugas aktif</th><th>Titik pusat</th></tr></thead>
             <tbody>
               {(regionData?.wilayah || []).map((w) => (
                 <tr key={w.id}>
                   <td><Badge tone="indigo">{w.survei}</Badge></td>
                   <td className="td-strong">{w.kode_wilayah}</td>
                   <td>{w.kecamatan}</td>
-                  <td className="td-muted">{w.desa}</td>
+                  <td className="td-muted">{w.nama}</td>
                   <td>
                     {w.petugas ? (
                       <button className="btn btn-sm" style={{ padding: '3px 7px', gap: 6 }}
